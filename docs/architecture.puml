@@ -1,0 +1,103 @@
+' DS18B20Lib diagrams, render w/ PlantUML (VS Code: extension "PlantUML", Alt+D 2 preview)
+'
+' reading order:
+'   1. include/temp_ds18b20.h       ROM/function commands, ds18b20_port_t, ds18b20_t, API
+'   2. src/temp_ds18b20.c           check_crc(), byte write/read built from bits, ROM select, ds18b20_measure()
+'   3. ports/stm32/ds18b20_port_stm32.c   1-Wire over half-duplex USART (baud trick)
+'   4. ports/esp32/ds18b20_port_esp32.c   bit-banging open-drain GPIO w/ us delays
+
+@startuml layers
+title Layers
+skinparam componentStyle rectangle
+
+component "your app" as app
+package "DS18B20Lib" {
+  component "public API (include/temp_ds18b20.h)\ninit / read / measure" as api
+  component "platform independent part (src/temp_ds18b20.c)\n1-Wire protocol, CRC, temp math" as common
+  component "ds18b20_port_t\n5 callbacks + ctx, declared in the header" as port
+  component "ports/stm32/ds18b20_port_stm32.c\nSTM32 HAL port (optional)" as stm
+  component "ports/esp32/ds18b20_port_esp32.c\nESP-IDF port (optional)" as esp
+}
+node "real hardware" as hw
+
+app --> api
+api --> common
+common --> port
+port --> stm
+port --> esp
+stm --> hw
+esp --> hw
+
+note bottom of port
+  all the logic lives in the platform independent part,
+  a backend only touches pins / peripherals.
+  new MCU = fill a ds18b20_port_t (or add ports/<mcu>/), the core never changes.
+  port picked in CMake: -DDS18B20_PORT=STM32|ESP32|NONE (empty = autodetect)
+end note
+@enduml
+
+@startuml layout
+title Repo layout
+salt
+{
+{T
+ + DS18B20Lib
+ ++ include/ | public header
+ ++ src/ | platform independent core
+ ++ ports/ | optional ready-made ports (stm32, esp32)
+ ++ tests/ | host tests, simulated sensor
+ ++ docs/architecture.puml | this file
+ ++ README.md  LICENSE  .gitignore
+ ++ CMakeLists.txt | ESP-IDF component or STM32 INTERFACE lib
+ ++ idf_component.yml
+}
+}
+@enduml
+
+@startuml calls
+title ds18b20_measure() call graph
+skinparam componentStyle rectangle
+component "ds18b20_measure()" as measure
+component "ds18b20_start_conversion()" as start
+component "port.delay_ms(\nconversion_time_ms(res))" as wait
+component "ds18b20_read_temp()" as readtemp
+component "ds18b20_read_raw()" as raw
+component "ds18b20_read_scratchpad()" as sp
+component "select device\n(reset + MATCH_ROM / SKIP_ROM)" as sel
+component "bus read 9 B" as rd
+component "check_crc() / ds18b20_crc8()" as crc
+component "byte = 8 x port_write_bit / port_read_bit" as bits
+component "ds18b20_port_t\n(open, reset, write_bit, read_bit, delay_ms)" as port
+
+measure --> start
+measure --> wait
+measure --> readtemp
+readtemp --> raw
+raw --> sp
+sp --> sel
+sp --> rd
+sp --> crc
+start --> sel
+sel --> bits
+rd --> bits
+bits --> port
+@enduml
+
+@startuml measure
+title Measurement sequence
+participant "app" as A
+participant "temp_ds18b20.c" as D
+participant "port (stm / esp)" as P
+participant "DS18B20" as S
+
+A -> D : ds18b20_init(dev, port)
+D -> P : port->open(ctx)
+D -> S : reset + READ_ROM (CRC + family code checked)
+A -> D : ds18b20_measure(dev, &temp)
+D -> S : reset, MATCH_ROM, CONVERT_T (0x44)
+D -> P : delay_ms(94 .. 750 by resolution)
+D -> S : reset, MATCH_ROM, READ_SCRATCHPAD (0xBE)
+S --> D : 9 bytes
+D -> D : CRC8 check, raw -> float
+D --> A : DS18B20_OK, temp in C
+@enduml
