@@ -1,6 +1,6 @@
 # DS18B20Lib: DS18B20 temperature driver
 
-[![Version](https://img.shields.io/github/v/tag/Krzysiek-Mistrz/DS18B20Lib) ![CI](https://github.com/Krzysiek-Mistrz/DS18B20Lib/actions/workflows/ci.yml/badge.svg)](https://github.com/Krzysiek-Mistrz/DS18B20Lib/actions/workflows/ci.yml) ![License](https://img.shields.io/badge/license-Modified%20MIT-blue) ![C11](https://img.shields.io/badge/C-11-informational)
+![Version](https://img.shields.io/github/v/tag/Krzysiek-Mistrz/DS18B20Lib) [![CI](https://github.com/Krzysiek-Mistrz/DS18B20Lib/actions/workflows/ci.yml/badge.svg)](https://github.com/Krzysiek-Mistrz/DS18B20Lib/actions/workflows/ci.yml) ![License](https://img.shields.io/badge/license-Modified%20MIT-blue) ![C11](https://img.shields.io/badge/C-11-informational)
 
 One API for the DS18B20 1-Wire sensor. The core is **platform independent**: no HAL, no ESP-IDF, no RTOS.
 Hardware reaches it through a `ds18b20_port_t`, a few callbacks + a context pointer, same idea as in MeshLib.
