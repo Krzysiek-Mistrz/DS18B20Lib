@@ -1,11 +1,13 @@
 # DS18B20Lib: DS18B20 temperature driver
 
+[![Version](https://img.shields.io/github/v/tag/Krzysiek-Mistrz/DS18B20Lib) ![CI](https://github.com/Krzysiek-Mistrz/DS18B20Lib/actions/workflows/ci.yml/badge.svg)](https://github.com/Krzysiek-Mistrz/DS18B20Lib/actions/workflows/ci.yml) ![License](https://img.shields.io/badge/license-Modified%20MIT-blue) ![C11](https://img.shields.io/badge/C-11-informational)
+
 One API for the DS18B20 1-Wire sensor. The core is **platform independent**: no HAL, no ESP-IDF, no RTOS.
 Hardware reaches it through a `ds18b20_port_t`, a few callbacks + a context pointer, same idea as in MeshLib.
 Ready-made ports for STM32 & ESP32 are in `ports/`, for any other MCU you fill the struct yourself.
 Part of the same family as [PortaLoRa](https://github.com/Krzysiek-Mistrz/PortaLoRa), written 4 a forest fire detection hackathon project. STM32L412 was the tested target.
 
-Diagrams r in [docs/architecture.puml](docs/architecture.puml).
+The architecture diagram is in [docs/architecture.puml](docs/architecture.puml).
 
 | File | What it is |
 |---|---|
@@ -14,6 +16,46 @@ Diagrams r in [docs/architecture.puml](docs/architecture.puml).
 | `ports/stm32/` | STM32 HAL port, 1-Wire on a **half-duplex U(S)ART** |
 | `ports/esp32/` | ESP-IDF port, 1-Wire **bit-banged on an open-drain GPIO** |
 | `tests/run.sh` | Host tests of the core against a simulated sensor, only a C compiler needed |
+
+## Features
+
+- temperature as float °C or raw 1/16 °C, handy 4 LoRa payloads w/o floats
+- one sensor via READ_ROM or several on one bus via a known ROM, `start_conversion_all` for all at once
+- 9..12 bit resolution, TH / TL + EEPROM save, verified by read-back
+- CRC-8 on ROM & scratchpad, all-zero reads r rejected
+- platform independent core, hardware comes in through `ds18b20_port_t`
+
+## Architecture
+
+![architecture](docs/img/architecture.png)
+
+Source in [docs/architecture.puml](docs/architecture.puml).
+
+## Supported platforms and requirements
+
+| Platform | Port | Status |
+|---|---|---|
+| STM32, any family w/ a half-duplex U(S)ART | `ports/stm32` | tested on STM32L412 |
+| ESP32 | `ports/esp32`, bit-banged open-drain GPIO | builds in ESP-IDF, not verified on hardware |
+| anything else | your own `ds18b20_port_t` | host tests run it against a simulated sensor |
+
+Requirements: a C11 compiler, one 1-Wire line w/ a 4.7 kΩ pull-up, no parasite power. CMake 3.16+ if u use the provided
+`CMakeLists.txt`, ESP-IDF 5.x for the ESP32 port, the vendor HAL for the STM32 port.
+
+## Installation
+
+```bash
+git submodule add https://github.com/Krzysiek-Mistrz/DS18B20Lib.git
+```
+
+```cmake
+# STM32 or any CMake firmware
+add_subdirectory(DS18B20Lib)
+target_link_libraries(firmware PRIVATE ds18b20)
+
+# ESP-IDF, before include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+list(APPEND EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/DS18B20Lib")
+```
 
 ## The port
 
@@ -168,6 +210,21 @@ The port delay rounds up to whole FreeRTOS ticks. Dont share one bus between tas
 | `DS18B20_ERR_ARG` | NULL pointer, invalid parameter or an incomplete port |
 
 The sensor powers up reading **85.0 °C**, always start a conversion before the first read.
+
+## Testing
+
+```bash
+tests/run.sh                                                         # ASan + UBSan, only a C compiler
+cmake -S . -B build -DDS18B20_PORT=NONE -DDS18B20_BUILD_TESTS=ON    # same tests through CTest
+cmake --build build && ctest --test-dir build --output-on-failure
+```
+
+The tests run the core against a simulated 1-Wire sensor: ROM commands, scratchpad CRC, resolution, config
+write w/ read-back, multi sensor addressing and every error path.
+
+## Examples
+
+The STM32 and ESP32 sections above hold copy-paste code 4 the ready-made ports.
 
 ## License
 
