@@ -226,6 +226,10 @@ write w/ read-back, multi sensor addressing and every error path.
 
 The STM32 and ESP32 sections above hold copy-paste code 4 the ready-made ports.
 
+## Contributing
+
+Issues & PRs welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 Built w/ ❤️ using pure C. Krzychu_Mistrz @ 2026 & See [LICENSE](LICENSE).
